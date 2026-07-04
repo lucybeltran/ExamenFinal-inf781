@@ -1,0 +1,989 @@
+{
+	"info": {
+		"_postman_id": "8c6b24df-f2d4-4c8d-b001-f1119e7cfbe0",
+		"name": "SecureWallet — UATF INF781 Examen Final",
+		"description": "Colección oficial para la defensa de SecureWallet. Contiene la secuencia del flujo funcional feliz y todas las pruebas de intrusión para validar los controles RS-01 a RS-10 (OWASP Top 10) exigidos en la rúbrica.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Flujo Funcional Válido (Happy Path)",
+			"item": [
+				{
+					"name": "RF-01 - Registro de Usuario (Válido)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"full_name\": \"Maria Gomez Alvarez\",\n    \"ci\": \"8822331\",\n    \"email\": \"maria_gomez@securewallet.com\",\n    \"phone\": \"72233445\",\n    \"password\": \"GomezAlvarez2026!\",\n    \"captcha_answer\": \"4\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"register"
+							]
+						},
+						"description": "Crea una cuenta válida con saldo inicial de 0.00 Bs, cumpliendo las políticas de contraseña (RS-07) y validación de CAPTCHA (RS-08)."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-02 - Inicio de Sesión (Paso 1)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();\r",
+									"if(jsonData.mfa_ticket) {\r",
+									"    pm.collectionVariables.set(\"mfa_ticket\", jsonData.mfa_ticket);\r",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"maria@securewallet.com\",\n    \"password\": \"User1@2026Secure!\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						},
+						"description": "Inicia sesión con credenciales correctas. Retorna un ticket MFA temporal para el segundo paso si el MFA está activo en la cuenta."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-03 - Login Paso 2 (Verificar TOTP)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();\r",
+									"if(jsonData.access_token) {\r",
+									"    pm.collectionVariables.set(\"access_token\", jsonData.access_token);\r",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mfa_ticket\": \"{{mfa_ticket}}\",\n    \"totp_code\": \"123456\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/mfa/verify",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"mfa",
+								"verify"
+							]
+						},
+						"description": "Consume el mfa_ticket y el código TOTP de 6 dígitos del Authenticator. Si el código es correcto, emite el Access Token y el Refresh Token en cookie."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-04 - Consulta de Perfil /me",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/me",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"me"
+							]
+						},
+						"description": "Obtiene la información de perfil del usuario logueado. Oculta contraseñas y llaves de base de datos."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-04 - Consulta de Saldo propio",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/wallet",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"wallet"
+							]
+						},
+						"description": "Muestra saldo y UUID público de la billetera propia del usuario."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-05 - Recarga de Saldo (Simulada)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"amount\": 800.00\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/wallet/topup",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"wallet",
+								"topup"
+							]
+						},
+						"description": "Incrementa el saldo disponible y añade un registro en el historial de transacciones con tipo TOPUP."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-06 - Iniciar Transferencia",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"pm.collectionVariables.set(\"uuid_idempotency_key\", pm.variables.replaceIn('{{$guid}}'));"
+								],
+								"type": "text/javascript"
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();\r",
+									"if(jsonData.data && jsonData.data.uuid) {\r",
+									"    pm.collectionVariables.set(\"transfer_uuid\", jsonData.data.uuid);\r",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Idempotency-Key",
+								"value": "{{uuid_idempotency_key}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"destinatario\": \"carlos@securewallet.com\",\n    \"monto\": 600.00,\n    \"descripcion\": \"Pago de alquiler mensual\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/transfers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"transfers"
+							]
+						},
+						"description": "Pre-crea una transferencia en estado PENDING_CONFIRMATION y con TTL de 120s. Exige Idempotency-Key obligatoria."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-07 - Confirmar Transferencia",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"totp_code\": \"123456\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/transfers/{{transfer_uuid}}/confirm",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"transfers",
+								"{{transfer_uuid}}",
+								"confirm"
+							]
+						},
+						"description": "Completa la transferencia, descontando saldo en emisor y acreditando en receptor. Al ser mayor de 500 Bs, exige código TOTP."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-08 - Consultar Historial",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/transactions?page=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"transactions"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								}
+							]
+						},
+						"description": "Historial de transacciones paginado del usuario autenticado."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-10 - Cierre de Sesión (Logout)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/auth/logout",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"logout"
+							]
+						},
+						"description": "Invalida de forma real el Access Token (lo añade a la blacklist de JWT) y revoca todos los Refresh Tokens del usuario en BD."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2. Pruebas de Intrusión (Rechazos de Seguridad)",
+			"item": [
+				{
+					"name": "RS-01 - [ATAQUE BOLA] Confirmar Transferencia Ajena",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"totp_code\": \"123456\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/transfers/9f1c2a7e-55b4-4d2c-a1f0-3c8e7d6b1a90/confirm",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"transfers",
+								"9f1c2a7e-55b4-4d2c-a1f0-3c8e7d6b1a90",
+								"confirm"
+							]
+						},
+						"description": "Prueba de BOLA/IDOR. Un usuario intenta confirmar una transferencia pendiente pasándole un UUID ajeno o manipulado en la URL. El servidor lo rechaza con 403/404."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-02 - [ATAQUE RBAC] Listar Usuarios como USER",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/admin/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"admin",
+								"users"
+							]
+						},
+						"description": "Prueba de Privilege Escalation. Un cliente normal sin rol ADMIN intenta consultar el endpoint administrativo de usuarios. Responde 403 Forbidden verificado en servidor."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-04 - [ATAQUE MASS ASSIGNMENT] Registro con rol ADMIN",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"full_name\": \"Atacante Hacker\",\n    \"ci\": \"7788991\",\n    \"email\": \"hacker@securewallet.com\",\n    \"phone\": \"76655443\",\n    \"password\": \"Hacker2026!\",\n    \"role\": \"ADMIN\",\n    \"captcha_answer\": \"4\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"register"
+							]
+						},
+						"description": "El atacante intenta registrarse inyectando el campo 'role' como 'ADMIN' en el cuerpo JSON. El Form Request de Laravel descarta los parámetros no permitidos mediante whitelist (Mass Assignment Protection)."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-04 - [VALIDACIÓN TIPO/RANGO] Recarga Negativa",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"amount\": -150.00\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/wallet/topup",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"wallet",
+								"topup"
+							]
+						},
+						"description": "Intento de inyectar un saldo negativo en la billetera. El servidor rechaza la petición con 422 Unprocessable Entity."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-05 - [ATAQUE REPLAY IDEMPOTENCIA] Transferencia Duplicada",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Idempotency-Key",
+								"value": "9f1c2a7e-55b4-4d2c-a1f0-3c8e7d6b1a90"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"destinatario\": \"carlos@securewallet.com\",\n    \"monto\": 100.00,\n    \"descripcion\": \"Pago de almuerzo\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/transfers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"transfers"
+							]
+						},
+						"description": "Intenta enviar la misma clave de idempotencia por segunda vez. El servidor no procesa nada nuevo, y simplemente devuelve el registro de transferencia previamente creado, impidiendo el doble cobro."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-05 - [ATAQUE IDEMPOTENCIA] Petición sin Header",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"destinatario\": \"carlos@securewallet.com\",\n    \"monto\": 100.00,\n    \"descripcion\": \"Pago sin cabecera\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/transfers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"transfers"
+							]
+						},
+						"description": "Una petición de creación de transferencia enviada sin la cabecera Idempotency-Key. El servidor responde con 400 Bad Request."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-07 - [POLÍTICA CONTRASEÑA] Registro débil",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"full_name\": \"Maria Gomez Alvarez\",\n    \"ci\": \"8822331\",\n    \"email\": \"maria_gomez@securewallet.com\",\n    \"phone\": \"72233445\",\n    \"password\": \"12345\",\n    \"captcha_answer\": \"4\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"register"
+							]
+						},
+						"description": "Intenta registrarse con una contraseña débil que no cumple los requisitos (min 10 caracteres, números, mayúsculas y símbolos). El servidor lo rechaza con 422."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-08 - [CAPTCHA] Respuesta Incorrecta",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"full_name\": \"Atacante Bot\",\n    \"ci\": \"9988221\",\n    \"email\": \"bot@securewallet.com\",\n    \"phone\": \"71122334\",\n    \"password\": \"BotContrasena2026!\",\n    \"captcha_answer\": \"incorrecto\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/register",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"register"
+							]
+						},
+						"description": "Intenta registrarse saltándose el captcha (o respondiendo mal). El servidor rechaza la creación del usuario con un 422."
+					},
+					"response": []
+				},
+				{
+					"name": "RS-08 - [RATE LIMITING] Fuerza Bruta Login",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"maria@securewallet.com\",\n    \"password\": \"PasswordEquivocado\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						},
+						"description": "Envía esta petición más de 5 veces consecutivas de forma rápida. Al 6.º intento, el servidor responderá automáticamente con un código 429 (Too Many Requests), deteniendo el ataque de fuerza bruta."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "3. Conexiones Administrativas (ADMIN)",
+			"item": [
+				{
+					"name": "Login como Administrador (Seed)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();\r",
+									"if(jsonData.access_token) {\r",
+									"    pm.collectionVariables.set(\"access_token\", jsonData.access_token);\r",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"admin@securewallet.com\",\n    \"password\": \"Admin@2026Secure!\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"auth",
+								"login"
+							]
+						},
+						"description": "Autentica la cuenta semilla del Administrador de la plataforma."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-09 - Listado de Usuarios",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();\r",
+									"if (jsonData.data && jsonData.data.length > 0) {\r",
+									"    var user = jsonData.data.find(function(u) { return u.role === 'USER'; });\r",
+									"    if (user) {\r",
+									"        pm.collectionVariables.set(\"user_uuid\", user.uuid);\r",
+									"    }\r",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/admin/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"admin",
+								"users"
+							]
+						},
+						"description": "Obtiene la lista de todos los usuarios registrados y el saldo actual de sus billeteras. Protegido bajo rol ADMIN."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-09 - Consultar Bitácora de Auditoría",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/admin/audit-logs",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"admin",
+								"audit-logs"
+							]
+						},
+						"description": "Permite al administrador auditar todos los eventos inmutables del sistema (con IP, user-agent y metadatos context)."
+					},
+					"response": []
+				},
+				{
+					"name": "RF-09 - Bloquear / Desbloquear Usuario",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/admin/users/{{user_uuid}}/block",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"admin",
+								"users",
+								"{{user_uuid}}",
+								"block"
+							]
+						},
+						"description": "Cambia el estado de activación de un usuario por su UUID. Bloquea el login si el usuario intenta volver a ingresar."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://127.0.0.1:8000/api/v1",
+			"type": "string"
+		},
+		{
+			"key": "access_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "mfa_ticket",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "transfer_uuid",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "user_uuid",
+			"value": "8c6b24df-f2d4-4c8d-b001-f1119e7cfbe0",
+			"type": "string"
+		}
+	]
+}
